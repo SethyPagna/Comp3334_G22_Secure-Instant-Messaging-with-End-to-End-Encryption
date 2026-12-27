@@ -151,8 +151,8 @@ class SecureSession:
         chacha = ChaCha20Poly1305(self.key)
         plaintext = chacha.decrypt(nonce, ciphertext_with_tag, received_ad)
         
-        parts = received_ad.split(b"|")
-        received_seq = struct.unpack('>Q', parts[1])[0]
+        seq_start = received_ad.index(b"|") + 1
+        received_seq = struct.unpack('>Q', received_ad[seq_start:seq_start + 8])[0]
         
         if received_seq < self.sequence_number:
             raise Exception("Replay Attack Detected")
