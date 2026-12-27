@@ -12,6 +12,7 @@ pyotp>=2.9
 
 # Cryptography
 cryptography>=42.0
+keyring>=25.0
 
 # HTTP client (for client.py)
 requests>=2.31

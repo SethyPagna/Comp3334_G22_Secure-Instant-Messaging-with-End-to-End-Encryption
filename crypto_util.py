@@ -45,7 +45,7 @@ class x25519_key:
         return public_key
 
     def x25519_public_key_exchange(user1_private_key,user2_public_bytes):
-        user1_import_user2_public_key = X25519PublicKey.from_publc_bytes(user2_public_bytes)
+        user1_import_user2_public_key = X25519PublicKey.from_public_bytes(user2_public_bytes)
         user1_shared_key_bytes = user1_private_key.exchange(user1_import_user2_public_key)
         return user1_shared_key_bytes
     
@@ -75,11 +75,7 @@ class ed25519_key:
         return public_key
     
     def ed25519_signature_verification(public_key,signature,message):
-        try:
-            public_key.verify(signature,message)
-        except:
-            print("alert")
-            # idk this part may need to response to other component
+        public_key.verify(signature,message)
         
 class X3DH:
     def x3DH_private_key_generation():
@@ -100,18 +96,18 @@ class X3DH:
         return hkdf
     
     def x3DH_sending_session_key(sender_identify_key,sender_ephemeral_key,receiver_identify_key_bytes,receiver_signed_pre_key_bytes,receiver_one_time_pre_key_bytes):
-        dh1 = sender_identify_key.x25519_public_key_exchange(sender_identify_key,x25519_key.x25519_public_key_deserialization(receiver_signed_pre_key_bytes))
-        dh2 = sender_ephemeral_key.x25519_public_key_exchange(sender_ephemeral_key,x25519_key.x25519_public_key_deserialization(receiver_identify_key_bytes))
-        dh3 = sender_ephemeral_key.x25519_public_key_exchange(sender_ephemeral_key,x25519_key.x25519_public_key_deserialization(receiver_signed_pre_key_bytes))
-        dh4 = sender_ephemeral_key.x25519_public_key_exchange(sender_ephemeral_key,x25519_key.x25519_public_key_deserialization(receiver_one_time_pre_key_bytes))
+        dh1 = x25519_key.x25519_public_key_exchange(sender_identify_key,receiver_signed_pre_key_bytes)
+        dh2 = x25519_key.x25519_public_key_exchange(sender_ephemeral_key,receiver_identify_key_bytes)
+        dh3 = x25519_key.x25519_public_key_exchange(sender_ephemeral_key,receiver_signed_pre_key_bytes)
+        dh4 = x25519_key.x25519_public_key_exchange(sender_ephemeral_key,receiver_one_time_pre_key_bytes)
         session_key = X3DH.x3DH_derive_key(dh1,dh2,dh3,dh4)
         return session_key
     
     def x3DH_receiving_session_key(receiver_identify_key,receiver_signed_pre_key,receiver_one_time_pre_key_bytes,sender_identify_key_bytes,sender_ephemeral_key_bytes):
-        dh1 = receiver_signed_pre_key.x25519_public_key_exchange(receiver_signed_pre_key,x25519_key.x25519_public_key_deserialization(sender_identify_key_bytes))
-        dh2 = receiver_identify_key.x25519_public_key_exchange(receiver_identify_key,x25519_key.x25519_public_key_deserialization(sender_ephemeral_key_bytes))
-        dh3 = receiver_signed_pre_key.x25519_public_key_exchange(receiver_signed_pre_key,x25519_key.x25519_public_key_deserialization(sender_ephemeral_key_bytes))
-        dh4 = receiver_one_time_pre_key_bytes.x25519_public_key_exchange(receiver_one_time_pre_key_bytes,x25519_key.x25519_public_key_deserialization(sender_ephemeral_key_bytes))
+        dh1 = x25519_key.x25519_public_key_exchange(receiver_signed_pre_key,sender_identify_key_bytes)
+        dh2 = x25519_key.x25519_public_key_exchange(receiver_identify_key,sender_ephemeral_key_bytes)
+        dh3 = x25519_key.x25519_public_key_exchange(receiver_signed_pre_key,sender_ephemeral_key_bytes)
+        dh4 = x25519_key.x25519_public_key_exchange(receiver_one_time_pre_key_bytes,sender_ephemeral_key_bytes)
         session_key = X3DH.x3DH_derive_key(dh1,dh2,dh3,dh4)
         return session_key
 
@@ -305,8 +301,8 @@ class SecureSession:
         
         # 2. Extract and verify sequence number (R9)
         # We assume the AD structure is [32 chars]| [8 bytes] | [rest]
-        parts = received_ad.split(b"|")
-        received_seq = struct.unpack('>Q', parts[1])[0]
+        seq_start = received_ad.index(b"|") + 1
+        received_seq = struct.unpack('>Q', received_ad[seq_start:seq_start + 8])[0]
         
         if received_seq < self.sequence_number:
             raise Exception("Replay Attack Detected: Old sequence number.")
